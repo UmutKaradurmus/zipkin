@@ -14,6 +14,12 @@ async function deeper(page, from, by, what) {
   await waitFor(page, what, (y) => window.__game.snapshot().diver.y > y, from + by);
 }
 
+/** On a slow machine one frame can cover a whole shot, so its direction counts too: it stays after the spear is back. */
+const shot = (page) => waitFor(page, 'the harpoon', () => {
+  const { state, dx, dy } = window.__game.snapshot().spear;
+  return state !== 'idle' || dx !== 0 || dy !== 1;
+});
+
 export default [
   {
     name: 'touch: a drag swims that way and a tap shoots',
@@ -32,7 +38,7 @@ export default [
       await finger.end();
       await pause(400);
       await page.touchscreen.tap(330, 420);
-      await waitFor(page, 'the harpoon', () => window.__game.snapshot().spear.state !== 'idle');
+      await shot(page);
       const after = (await snapshot(page)).spear;
       assert.ok(after.dx > 0, 'the shot goes towards the tap');
     },
@@ -52,7 +58,7 @@ export default [
       assert.equal((await snapshot(page)).spear.state, 'idle', 'a long press must not shoot');
       await pause(300);
       await page.mouse.click(100, 320);
-      await waitFor(page, 'the harpoon', () => window.__game.snapshot().spear.state !== 'idle');
+      await shot(page);
       assert.ok((await snapshot(page)).spear.dx < 0);
     },
   },
@@ -68,7 +74,7 @@ export default [
       await deeper(page, before.y, 8, 'a dive by arrow key');
       await page.keyboard.up('ArrowDown');
       await page.keyboard.press('Space');
-      await waitFor(page, 'the harpoon', () => window.__game.snapshot().spear.state !== 'idle');
+      await shot(page);
       await page.keyboard.press('Escape');
       await screen(page, 'paused');
       const held = await snapshot(page);
